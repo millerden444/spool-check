@@ -1,4 +1,8 @@
-# Spool Check 2.0
+# Spool Check 2.1
+
+[**Open the live planner**](https://spool-check-3d.contentbiscuit6.chatgpt.site/) · [Русский](#быстрый-старт) · [Report an import problem](https://github.com/millerden444/spool-check/issues/new?template=import.md) · [Automated checks](https://github.com/millerden444/spool-check/actions/workflows/checks.yml)
+
+**Can I print four plates with two partly used spools?** In the sample, 410 g of filament covers a 352 g budget on paper. The second colour is 6 g short. Change **Plates** from 4 to 3 to see the limiting spool and the revised cost. Choose **Start with empty spools** to enter your own stock.
 
 A bilingual, offline-first filament planner for multi-colour 3D printing. Check a batch against **each spool**, import sliced Bambu Studio estimates, record completed jobs and export a cost breakdown. No build, account or printer connection required for the local version.
 
@@ -33,14 +37,27 @@ Only **three** plates fit. The full four-plate budget is ₽547.80. Recording fo
 
 ## Быстрый старт
 
-Скачайте архив по ссылке выше, распакуйте и откройте index.html в браузере. Нажмите RU, если интерфейс открылся на английском.
+[Откройте планировщик](https://spool-check-3d.contentbiscuit6.chatgpt.site/) или скачайте архив по ссылке выше, распакуйте и откройте index.html в браузере. Нажмите RU, если интерфейс открылся на английском.
 
 Введите остатки без веса пустой катушки и цену за килограмм. В Bambu Studio нарежьте стол и экспортируйте файл печати. Загрузите его через «Импорт из Bambu Studio», выберите стол и сопоставьте материалы со слотами. Если экспорт содержит только общий вес, используйте его лишь для одноцветной печати. Обычная модель без нарезки не подходит.
 
 Запас увеличивает плановый расход и стоимость. Списание после печати вычитает расход без запаса. Проверяйте показания по весам. Учёт ручной, хранится в текущем браузере. Смена валюты не пересчитывает цены.
 
+## Verify an import
+
+Use [this test file](examples/two-colours.gcode) with the planner only. It contains two synthetic weight comments and no printer commands. Download it as raw text, import it, keep A1 and A2 and enter the stock and prices shown above. Check the per-slot weights against the table.
+
+## Changes in 2.1
+
+- Fixed a partial-line read that could turn 14.36 g into 1 g when an estimate crossed a file read boundary.
+- Added an explicit way to clear sample stock. Changing only the batch size, margin or currency keeps the sample marked as a demo.
+- Reject malformed 3MF weight values instead of accepting a numeric prefix.
+- Added an import report template and regression tests on push and pull request.
+
 ## Development
 
 Run `node test.cjs` with Node.js 22+. The suite uses synthetic inputs (including a small compressed ZIP fixture). To report an import issue, include slicer version, expected weights and a minimal anonymised metadata sample. Do not upload proprietary model geometry.
+
+For a parser change, include a minimal failing example, a test with expected grams, and any compatibility limits. Keep both interface languages in sync. See [the test suite](test.cjs) for the file format examples.
 
 Apache-2.0
