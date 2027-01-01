@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spool Check · Планировщик 3D-печати</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:32px 16px;max-width:880px;background:#f3f5f2;color:#182b28;font:16px/1.5 system-ui}header,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;font-size:21px}small,p{color:#516661}h1{font-size:clamp(26px,5vw,39px);letter-spacing:-1px;margin:36px 0 0}p{margin:6px 0 22px}section,article{background:white;border-radius:20px;padding:20px;margin:15px 0}button,input{font:inherit;border:1px solid #becdc7;border-radius:9px;padding:10px;background:white;color:inherit}button{cursor:pointer;font-weight:600}button:hover{background:#e2eee7}input{display:block;width:100%;margin-top:5px}label{flex:1;min-width:110px;font-size:14px}input{font-size:16px}article{background:#103e36;color:white}strong{font-size:30px;display:block;color:#bff6bc}article.bad strong{color:#ffcb98}.slot{border-bottom:1px solid #dae2dd;padding:16px 0;align-items:end}.slot b{align-self:center}.slot button{width:44px}footer{margin-top:20px}progress{width:100%;accent-color:#78ca97;height:10px}article div{margin-top:14px}#add{background:#c7f695;border:none}button:disabled{opacity:.5}
+@media(max-width:600px){.slot label{min-width:40%}.slot b{width:100%}.slot button{margin-left:auto}section{padding:14px}}
+</style>
+<header><b>◉ &nbsp;Spool Check</b><small>v1.0 · Работает офлайн</small></header>
+<h1>Хватит ли пластика на тираж?</h1>
+<p>Пример заполнен для двух катушек. Введи расход на один стол из слайсера с учётом поддержек и продувки.</p>
+<div class="row"><label>Столов в тираже<input id="plates" type="number" min="1" max="10000" value="4"></label><label>Запас на расход, %<input id="reserve" type="number" min="0" max="100" step="any" value="10"></label></div>
+<article aria-live="polite" id="report"></article>
+<section><div id="slots"></div><footer><button id="add">+ Катушка</button><button id="save">Скачать CSV</button><button id="reset">Пример</button></footer></section>
+<small>Остаток взвешивай без пустой катушки. Запас увеличивает расчётный расход. Стоимость указана за весь тираж с запасом, без электричества и амортизации. Данные не отправляются в сеть и сбрасываются при перезагрузке.</small>
+<script>
+const $=id=>document.getElementById(id)
+const fmt=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:4})
+function estimate(plates,reserve,rows){
+ const details=rows.map(([left,use,price])=>{
+   const each=use*(100+reserve)/100
+   const need=each*plates
+   return {need,delta:Math.round((left-need)*1e6)/1e6,cost:need*price/1000,limit:Math.floor(left/each+1e-10)}
+ })
+ return {details,max:Math.min(...details.map(d=>d.limit)),total:details.reduce((s,d)=>s+d.cost,0)}
+}
+function add(left=100,use=10,price=1500){
+ const row=document.createElement('div')
+ row.className='row slot'
+ row.innerHTML='<b></b>'+['Остаток, г','На стол, г','Цена, ₽/кг'].map((title,i)=>
+ '<label>'+title+'<input type="number" step="0.01" min="'+(i===1?0.01:0)+'" max="1000000" value="'+[left,use,price][i]+'"></label>').join('')+'<button aria-label="Убрать катушку">×</button>'
+ row.querySelector('button').onclick=()=>{row.remove();render()}
+ $('slots').append(row)
+ render()
+}
+function render(){
+ const rows=[...$('slots').children]
+ rows.forEach((r,i)=>{r.firstChild.textContent='№ '+(i+1);r.lastChild.disabled=rows.length===1})
+ $('add').disabled=rows.length>=16
+ const report=$('report')
+ const invalid=[...document.querySelectorAll('input')].some(x=>!x.value||!x.validity.valid)
+ $('save').disabled=invalid
+ if(invalid){report.textContent='Проверь поля. Укажи целое число столов от 1 до 10 000, запас от 0 до 100% и расход от 0,01 г.';return}
+ const data=rows.map(r=>[...r.querySelectorAll('input')].map(x=>x.valueAsNumber))
+ const count=+$('plates').value, margin=+$('reserve').value
+ const {details,max,total}=estimate(count,margin,data)
+ report.className=max<count?'bad':''
+ report.innerHTML='<strong>'+(max<count?'Не хватит пластика':'Пластика хватит')+'</strong>Можно напечатать столов: '+max+' · Материал на '+count+' шт. ≈ '+fmt(Math.round(total*100)/100)+' ₽'
+ const csv=[['Катушка','Столы','Запас %','Остаток г','На стол г','Цена ₽/кг','Нужно г','Баланс г','Стоимость ₽']]
+ details.forEach(({need,delta,cost},i)=>{
+ report.innerHTML+='<div>№ '+(i+1)+' · Нужно '+fmt(need)+' г · '+(delta<0?'Не хватает ':'Останется ')+fmt(Math.abs(delta))+' г</div><progress aria-label="Обеспеченность катушки '+(i+1)+'" max="1" value="'+Math.min(1,data[i][0]/need)+'"></progress>'
+ csv.push([i+1,count,margin,...data[i],+need.toFixed(6),delta,+cost.toFixed(2)])
+ })
+ $('save').onclick=()=>{
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob(['\ufeff'+csv.map(r=>r.map(x=>String(x).replace('.',',')).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
+ link.download='spool-check.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
+ }
+}
+function example(){
+ $('slots').replaceChildren();$('plates').value=4;$('reserve').value=10
+ add(350,65,1500);add(60,15,1800)
+}
+$('add').onclick=()=>add()
+$('reset').onclick=example
+document.addEventListener('input',render)
+example()
+</script></html>
