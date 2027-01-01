@@ -55,3 +55,46 @@ test('reject malformed weights instead of silently rounding or guessing',()=>{
  for(const bad of ['5g','-1','1,2','4.02.1','1e3',''])assert.throws(()=>weightGrams(bad))
  assert.equal(weightGrams(' 2.50000 '),2.5)
 })
+
+const rescue=new Function(source.split('// Interface')[0]+';return rescue')()
+const spool=(stock,use=0,name='PLA',color='#ABCDEF',price=1800)=>({stock,use,name,color,price})
+test('swap after plate 3 and deduct only the unpadded masses',()=>{
+ const r=rescue([spool(60,15),spool(21)],4,10,1000)
+ assert.deepEqual(r.consumed,[45,15])
+ assert.deepEqual(r.jobs[0].runs,[{source:0,from:1,to:3},{source:1,from:4,to:4}])
+ assert.equal(r.jobs[0].gap,6)
+ assert.equal(r.price,0);assert.ok(r.feasible)
+})
+test('a 6 g spare cannot cover the remaining 16.5 g plate',()=>{
+ const r=rescue([spool(60,15),spool(6)],4,10,500)
+ assert.equal(r.jobs[0].grams,16.5);assert.equal(r.packs,1);assert.equal(r.price,900)
+})
+test('best fit preserves a larger spare and accepts mixed case',()=>{
+ const r=rescue([spool(0,20),spool(80),spool(40,0,' pla ','#abcdef')],2,0,500)
+ assert.deepEqual(r.consumed,[0,0,40])
+})
+test('ignore incompatible names, colours, active slots and unnamed spools',()=>{
+ const r=rescue([spool(0,10),spool(50,0,'ABS'),spool(50,0,'PLA','#123456'),spool(60,1)],2,0,500)
+ assert.equal(r.changes,0)
+ assert.equal(rescue([spool(0,10,''),spool(40,0,'')],1,0,500).changes,0)
+})
+test('one backup cannot supply two channels',()=>{
+ const r=rescue([spool(0,10),spool(0,20),spool(80)],2,0,500)
+ assert.deepEqual(r.consumed,[0,0,40]);assert.equal(r.packs,1)
+})
+test('chain multiple spools without combining fragments within a plate',()=>{
+ const r=rescue([spool(1,10),spool(28),spool(24),spool(9)],4,0,250)
+ assert.deepEqual(r.consumed,[0,20,20,0]);assert.equal(r.changes,2)
+})
+test('pack sizes use whole-plate capacity and flag impossible purchases',()=>{
+ assert.equal(rescue([spool(0,300)],3,0,500).packs,3)
+ const r=rescue([spool(0,300)],1,0,250)
+ assert.equal(r.impossible,true);assert.equal(r.price,null)
+})
+test('unknown purchase price is never shown as free',()=>{
+ assert.equal(rescue([spool(0,10,'PLA','#ABCDEF',0)],2,10,500).price,null)
+})
+test('fractional weights and safety margin respect exact fit',()=>{
+ const r=rescue([spool(0,.1),spool(.33)],3,10,1000)
+ assert.ok(r.feasible);assert.deepEqual(r.consumed,[0,.3])
+})
