@@ -32,10 +32,10 @@ progress{display:block;width:100%;height:8px;accent-color:#28755e;margin-top:6px
 @media(max-width:900px){.slot{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.tag{grid-column:span 2}.slot button{grid-area:1/3;justify-self:end;width:38px}.balance{grid-column:1/-1}.balance b{display:inline;margin-left:12px}.summary{grid-template-columns:1fr 1fr}.summary>div:first-child{grid-column:span 2}.summary>div:nth-child(2){border:0;padding:0}}
 @media(max-width:600px){.panel,.summary{padding:16px}.params{gap:8px}.params label{min-width:78px}.slot label{font-size:12px}.summary{gap:14px}.slot{gap:8px}.slot input{padding:8px 4px}.brand{font-size:20px}.flex{gap:8px}main>.bar{margin:20px 0 14px}.slot .balance{font-size:13px}.summary>div+div{padding-left:12px}}
 </style>
-<header><div class="brand flex"><span class="logo"></span>Spool Check</div><nav><small>v2.0</small><button id="lang"></button></nav></header>
+<header><div class="brand flex"><span class="logo"></span>Spool Check</div><nav><small>v2.1</small><button id="lang"></button></nav></header>
 <main>
 <div class="bar"><h1 id="title"></h1><button id="importBtn" class="primary"></button><input id="file" type="file" hidden accept=".gcode,.3mf"></div>
-<div id="err" role="alert"></div><div id="note" role="status"></div>
+<div id="err" role="alert"></div><div class="flex" style="margin-bottom:10px"><div id="note" role="status"></div><button hidden id="start"></button></div>
 <section class="summary" aria-live="polite">
 <div><small id="status"></small><b id="verdict"></b><span id="reason"></span></div>
 <div><small id="cap"></small><b id="maximum"></b><small id="limit"></small></div>
@@ -43,7 +43,7 @@ progress{display:block;width:100%;height:8px;accent-color:#28755e;margin-top:6px
 </section>
 <div class="panel params" style="margin:16px 0"><label><span id="countLabel"></span><input id="count" type="number" min="1" max="10000" required></label><label><span id="marginLabel"></span><input id="margin" type="number" min="0" max="100" step="0.01" required></label><label><span id="currency"></span><select id="money"><option>RUB</option><option>USD</option><option>EUR</option></select></label></div>
 <section class="panel"><div class="bar"><h2 id="rack"></h2><button id="add"></button></div><div id="slots"></div><div class="flex actions"><button class="primary" id="book"></button><button id="undo"></button><button id="csv">↓ CSV</button></div><details><summary id="help"></summary><p id="guide"></p></details></section>
-</main><footer><span id="memory"></span><a href="https://github.com/millerden444/spool-check" target="_blank" rel="noopener">GitHub ↗</a></footer>
+</main><footer><span id="memory"></span><a id="report" href="https://github.com/millerden444/spool-check/issues/new/choose" target="_blank" rel="noopener"></a><a href="https://github.com/millerden444/spool-check" target="_blank" rel="noopener">GitHub ↗</a></footer>
 <dialog id="modal"><h2 id="heading"></h2><p id="info"></p><div id="options"></div><div class="flex"><button id="cancel"></button><button id="accept" class="primary"></button></div></dialog>
 <script>
 // Core calculations and file readers
@@ -60,6 +60,21 @@ function validated(parts){
  const active=parts.filter(p=>p.use!==0)
  if(!active.length||active.length>16||active.some(p=>!Number.isFinite(p.use)||p.use<0.001||p.use>100000||!Number.isInteger(p.id)||p.id<1)||new Set(active.map(p=>p.id)).size!==active.length) throw Error('stats')
  return active.map(p=>({...p,use:+p.use.toFixed(3)}))
+}
+function weightGrams(raw){
+ const value=String(raw).trim()
+ if(!/^\d+(?:\.\d+)?$/.test(value))throw Error('stats')
+ return Number(value)
+}
+async function readGcode(file){
+ const windowSize=2**20, overlap=8192
+ if(file.size<=2*(windowSize+overlap))return gcode(await file.text())
+ // Complete lines only. The overlap covers estimates crossing either read window.
+ const head=await file.slice(0,windowSize+overlap).text()
+ const tail=await file.slice(-windowSize-overlap).text()
+ const last=Math.max(head.lastIndexOf('\n'),head.lastIndexOf('\r'))
+ const first=tail.search(/[\r\n]/)
+ return gcode(head.slice(0,last+1)+'\n'+(first<0?'':tail.slice(first+1)))
 }
 function gcode(text){
  const list=text.match(/^;\s*filament used \[g\]\s*[:=]\s*([^\r\n]+)/im)
@@ -112,7 +127,7 @@ function sliced(xml){
  if(doc.querySelector('parsererror'))throw Error('zip')
  const plates=Array.from(doc.querySelectorAll('plate'),(plate,index)=>{
   const items=Array.from(plate.querySelectorAll('filament'),f=>({
-   id:Number(f.getAttribute('id')),use:parseFloat(f.getAttribute('used_g')),
+   id:Number(f.getAttribute('id')),use:weightGrams(f.getAttribute('used_g')),
    type:(f.getAttribute('type')||'').slice(0,24),color:(f.getAttribute('color')||'').slice(0,7)
   }))
   const num=Number(plate.querySelector('metadata[key="index"]')?.getAttribute('value'))||index+1
@@ -141,9 +156,12 @@ function save(){
  try{localStorage.setItem(key,JSON.stringify({state,undoData}));$('memory').textContent=t('Сохранено в этом браузере','Saved in this browser')}
  catch{$('memory').textContent=t('Хранилище недоступно. Данные только до перезагрузки.','Storage unavailable. Changes last until reload.')}
 }
-function change(){
- state.sample=false;undoData=null
- $('note').textContent='';$('err').textContent=''
+function change(inventory=true){
+ if(inventory)state.sample=false
+ $('start').hidden=!state.sample
+ undoData=null
+ if(!state.sample)$('note').textContent=''
+ $('err').textContent=''
 }
 function render(){
  document.documentElement.lang=t('ru','en')
@@ -157,6 +175,9 @@ function render(){
  }
  for(const [id,value] of Object.entries(labels))$(id).textContent=value
  for(const k of ['count','margin','money'])$(k).value=state[k]
+ $('start').hidden=!state.sample
+ $('start').textContent=t('Начать с пустых катушек','Start with empty spools')
+ $('report').textContent=t('Сообщить об ошибке ↗','Report a problem ↗')
  $('note').textContent=state.sample?t('Пример расчёта · Замени значения своими.','Sample plan · Replace with your own values.'):''
  $('slots').replaceChildren()
  state.rows.forEach((s,i)=>{
@@ -223,9 +244,13 @@ function ask(title,info,action,callback){
  $('modal').showModal()
 }
 $('cancel').onclick=()=>$('modal').close()
+$('start').onclick=()=>{
+ if(!state.sample)return
+ state.rows=state.rows.map((r,i)=>fresh(i));change();render()
+}
 $('lang').onclick=()=>{state.en=!state.en;$('err').textContent='';render()}
 for(const k of ['count','margin','money'])$(k).oninput=()=>{
- change();if($(k).validity.valid)state[k]=k==='money'?$(k).value:$(k).valueAsNumber
+ change(false);if($(k).validity.valid)state[k]=k==='money'?$(k).value:$(k).valueAsNumber
  update()
 }
 $('add').onclick=()=>{change();state.rows.push(fresh(state.rows.length));render()}
@@ -298,9 +323,7 @@ $('file').onchange=async()=>{
  try{
   if(/\.3mf$/i.test(file.name))choose(sliced(await readZip(file)))
   else if(/\.gcode$/i.test(file.name)){
-   const size=2**20
-   const text=await file.slice(0,size).text()+'\n'+await file.slice(Math.max(0,file.size-size)).text()
-   choose(gcode(text))
+   choose(await readGcode(file))
   }else throw Error('stats')
  }catch(e){
   $('err').textContent=e.message==='stats'?t('Нет подходящих данных о расходе. Экспортируй нарезанный стол с весом в граммах (.gcode.3mf или .gcode).','No supported usage data. Export a sliced plate with gram estimates (.gcode.3mf or .gcode).'):t('Не удалось прочитать архив. Попробуй текстовый .gcode.','Could not read archive. Try a plain .gcode file.')
