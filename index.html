@@ -1,67 +1,310 @@
 <!doctype html>
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Spool Check · Планировщик 3D-печати</title>
+<title>Spool Check · AMS</title>
 <style>
-*{box-sizing:border-box}body{margin:0 auto;padding:32px 16px;max-width:880px;background:#f3f5f2;color:#182b28;font:16px/1.5 system-ui}header,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;font-size:21px}small,p{color:#516661}h1{font-size:clamp(26px,5vw,39px);letter-spacing:-1px;margin:36px 0 0}p{margin:6px 0 22px}section,article{background:white;border-radius:20px;padding:20px;margin:15px 0}button,input{font:inherit;border:1px solid #becdc7;border-radius:9px;padding:10px;background:white;color:inherit}button{cursor:pointer;font-weight:600}button:hover{background:#e2eee7}input{display:block;width:100%;margin-top:5px}label{flex:1;min-width:110px;font-size:14px}input{font-size:16px}article{background:#103e36;color:white}strong{font-size:30px;display:block;color:#bff6bc}article.bad strong{color:#ffcb98}.slot{border-bottom:1px solid #dae2dd;padding:16px 0;align-items:end}.slot b{align-self:center}.slot button{width:44px}footer{margin-top:20px}progress{width:100%;accent-color:#78ca97;height:10px}article div{margin-top:14px}#add{background:#c7f695;border:none}button:disabled{opacity:.5}
-@media(max-width:600px){.slot label{min-width:40%}.slot b{width:100%}.slot button{margin-left:auto}section{padding:14px}}
+*{box-sizing:border-box}body{margin:auto;background:#f4f4ef;color:#1c302c;font:16px/1.45 system-ui,sans-serif;max-width:1180px;padding:0 4% 32px}
+header,footer,.flex,.bar,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.bar,footer{justify-content:space-between}header{padding:24px 0;border-bottom:1px solid #d5dad3}
+.brand{font-size:22px;font-weight:800;letter-spacing:-1px}.logo{width:34px;height:34px;border-radius:50%;background:repeating-radial-gradient(#123f35 0 2px,#bcf083 3px 4px);border:4px solid #123f35}
+h1,h2,p{margin:0}h1{font-size:clamp(28px,4vw,40px);letter-spacing:-1.6px}h2{font-size:19px;letter-spacing:-.4px}
+button,input,select{background:white;color:inherit;font:inherit;padding:10px 12px;border:1px solid #d5dad3;border-radius:10px;min-width:0}
+button,select{cursor:pointer}button{font-weight:600;font-size:14px;min-height:42px}button:hover{border-color:#46826b}button:disabled{opacity:.45;cursor:default}
+.primary{background:#173f35;color:white;border:1px solid transparent;padding:12px 19px}
+input,select{width:100%;margin-top:5px}label,small,.muted,summary,footer{font-size:14px;color:#52645f}input,select{color:#172e29}
+input:invalid{border-color:#c04220}main>.bar{margin:30px 0 18px}
+.panel,dialog{background:white;padding:22px;border-radius:20px;border:1px solid #e1e4dc}
+.summary{background:#153f35;color:white;border-radius:20px;padding:26px;display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:22px;align-items:center}
+.summary small{color:#c3dad1}.summary b{display:block;font-size:clamp(21px,3vw,34px);line-height:1.25;letter-spacing:-.8px;margin:6px 0;overflow-wrap:anywhere}
+.summary>div+div{border-left:1px solid #487066;padding-left:22px}.ok{color:#c4f98b}.warn{color:#ffbe87}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
+.params{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.params label{flex:1;min-width:98px}
+.actions{margin:12px 0 22px}.actions button{flex:auto}
+.slot{display:grid;grid-template-columns:1.4fr repeat(3,1fr) 1.24fr 38px;gap:16px;align-items:center;padding:18px 0;border-top:1px solid #e6e9e3}
+.slot input{padding:9px;min-width:0}.slot button{padding:4px;min-height:36px;font-size:20px}
+.swatch{position:relative;width:38px;height:38px;border-radius:50%;background:repeating-radial-gradient(transparent 0 2px,#0002 3px 4px),var(--c);box-shadow:inset 0 0 0 2px #0002;flex:none}
+.swatch:before{content:'';position:absolute;inset:12px;background:white;border-radius:50%;border:2px solid #0003}
+.swatch input{position:absolute;inset:0;opacity:0;height:100%;cursor:pointer;margin:0}.swatch:focus-within{outline:2px solid blue}
+.tag{display:flex;align-items:center;gap:10px}.tag input[type=text]{padding:4px 2px;border-radius:0;border:0;border-bottom:1px dashed #c9d1c8;margin:0;font-weight:600}
+.balance{font-size:14px}.balance b{display:block;color:#126447}.balance .low,#err{color:#a53617}
+progress{display:block;width:100%;height:8px;accent-color:#28755e;margin-top:6px}.low+progress{accent-color:#d97b2c}
+.panel>.bar{margin-bottom:14px}footer{margin:22px 0}a{color:inherit}summary{cursor:pointer}details p{margin:12px 0;max-width:780px}dialog{width:min(94vw,480px);color:inherit}dialog::backdrop{background:#102e2977}dialog p{margin:15px 0;white-space:pre-line}dialog .flex{margin-top:18px;justify-content:end}nav button{min-height:36px;padding:6px 12px}
+#note,#err{margin:10px 0;white-space:pre-line}#note:empty,#err:empty{display:none}
+@media(max-width:900px){.slot{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.tag{grid-column:span 2}.slot button{grid-area:1/3;justify-self:end;width:38px}.balance{grid-column:1/-1}.balance b{display:inline;margin-left:12px}.summary{grid-template-columns:1fr 1fr}.summary>div:first-child{grid-column:span 2}.summary>div:nth-child(2){border:0;padding:0}}
+@media(max-width:600px){.panel,.summary{padding:16px}.params{gap:8px}.params label{min-width:78px}.slot label{font-size:12px}.summary{gap:14px}.slot{gap:8px}.slot input{padding:8px 4px}.brand{font-size:20px}.flex{gap:8px}main>.bar{margin:20px 0 14px}.slot .balance{font-size:13px}.summary>div+div{padding-left:12px}}
 </style>
-<header><b>◉ &nbsp;Spool Check</b><small>v1.0 · Работает офлайн</small></header>
-<h1>Хватит ли пластика на тираж?</h1>
-<p>Пример заполнен для двух катушек. Введи расход на один стол из слайсера с учётом поддержек и продувки.</p>
-<div class="row"><label>Столов в тираже<input id="plates" type="number" min="1" max="10000" value="4"></label><label>Запас на расход, %<input id="reserve" type="number" min="0" max="100" step="any" value="10"></label></div>
-<article aria-live="polite" id="report"></article>
-<section><div id="slots"></div><footer><button id="add">+ Катушка</button><button id="save">Скачать CSV</button><button id="reset">Пример</button></footer></section>
-<small>Остаток взвешивай без пустой катушки. Запас увеличивает расчётный расход. Стоимость указана за весь тираж с запасом, без электричества и амортизации. Данные не отправляются в сеть и сбрасываются при перезагрузке.</small>
+<header><div class="brand flex"><span class="logo"></span>Spool Check</div><nav><small>v2.0</small><button id="lang"></button></nav></header>
+<main>
+<div class="bar"><h1 id="title"></h1><button id="importBtn" class="primary"></button><input id="file" type="file" hidden accept=".gcode,.3mf"></div>
+<div id="err" role="alert"></div><div id="note" role="status"></div>
+<section class="summary" aria-live="polite">
+<div><small id="status"></small><b id="verdict"></b><span id="reason"></span></div>
+<div><small id="cap"></small><b id="maximum"></b><small id="limit"></small></div>
+<div><small id="budget"></small><b id="total"></b><small id="weight"></small></div>
+</section>
+<div class="panel params" style="margin:16px 0"><label><span id="countLabel"></span><input id="count" type="number" min="1" max="10000" required></label><label><span id="marginLabel"></span><input id="margin" type="number" min="0" max="100" step="0.01" required></label><label><span id="currency"></span><select id="money"><option>RUB</option><option>USD</option><option>EUR</option></select></label></div>
+<section class="panel"><div class="bar"><h2 id="rack"></h2><button id="add"></button></div><div id="slots"></div><div class="flex actions"><button class="primary" id="book"></button><button id="undo"></button><button id="csv">↓ CSV</button></div><details><summary id="help"></summary><p id="guide"></p></details></section>
+</main><footer><span id="memory"></span><a href="https://github.com/millerden444/spool-check" target="_blank" rel="noopener">GitHub ↗</a></footer>
+<dialog id="modal"><h2 id="heading"></h2><p id="info"></p><div id="options"></div><div class="flex"><button id="cancel"></button><button id="accept" class="primary"></button></div></dialog>
 <script>
-const $=id=>document.getElementById(id)
-const fmt=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:4})
-function estimate(plates,reserve,rows){
- const details=rows.map(([left,use,price])=>{
-   const each=use*(100+reserve)/100
-   const need=each*plates
-   return {need,delta:Math.round((left-need)*1e6)/1e6,cost:need*price/1000,limit:Math.floor(left/each+1e-10)}
+// Core calculations and file readers
+function plan(rows,count,margin){
+ const parts=rows.map(({stock,use,price})=>{
+  const grams=Math.round(use*1000), available=Math.round(stock*1000)
+  const each=grams*(10000+Math.round(margin*100))
+  const need=each*count/1e7
+  return {need,balance:Math.round((stock-need)*1e7)/1e7,cost:need*price/1000,max:each?Math.floor(available*10000/each):Infinity}
  })
- return {details,max:Math.min(...details.map(d=>d.limit)),total:details.reduce((s,d)=>s+d.cost,0)}
+ return {parts,max:Math.min(...parts.map(p=>p.max)),total:parts.reduce((s,p)=>s+p.cost,0),weight:parts.reduce((s,p)=>s+p.need,0)}
 }
-function add(left=100,use=10,price=1500){
- const row=document.createElement('div')
- row.className='row slot'
- row.innerHTML='<b></b>'+['Остаток, г','На стол, г','Цена, ₽/кг'].map((title,i)=>
- '<label>'+title+'<input type="number" step="0.01" min="'+(i===1?0.01:0)+'" max="1000000" value="'+[left,use,price][i]+'"></label>').join('')+'<button aria-label="Убрать катушку">×</button>'
- row.querySelector('button').onclick=()=>{row.remove();render()}
- $('slots').append(row)
- render()
+function validated(parts){
+ const active=parts.filter(p=>p.use!==0)
+ if(!active.length||active.length>16||active.some(p=>!Number.isFinite(p.use)||p.use<0.001||p.use>100000||!Number.isInteger(p.id)||p.id<1)||new Set(active.map(p=>p.id)).size!==active.length) throw Error('stats')
+ return active.map(p=>({...p,use:+p.use.toFixed(3)}))
+}
+function gcode(text){
+ const list=text.match(/^;\s*filament used \[g\]\s*[:=]\s*([^\r\n]+)/im)
+ const total=text.match(/^;\s*total filament (?:weight|used) \[g\]\s*[:=]\s*([^\r\n]+)/im)
+ if(!list&&!total)throw Error('stats')
+ const grams=(list||total)[1].trim().split(/[,;]/)
+ if(grams.some(g=>!/^\d+(?:\.\d+)?$/.test(g.trim())))throw Error('stats')
+ return [{totalOnly:!list,parts:validated(grams.map((g,i)=>({id:i+1,use:+g})))}]
+}
+async function readZip(file){
+ const bytes=async(a,b)=>new Uint8Array(await file.slice(a,b).arrayBuffer())
+ const tail=await bytes(Math.max(0,file.size-65557),file.size)
+ const v=new DataView(tail.buffer)
+ let end=tail.length-22
+ while(end>=0&&(v.getUint32(end,true)!==0x06054b50||end+22+v.getUint16(end+20,true)!==tail.length))end--
+ if(end<0)throw Error('zip')
+ const start=v.getUint32(end+16,true),size=v.getUint32(end+12,true)
+ if(size>4e6||start+size>file.size)throw Error('zip')
+ const dir=await bytes(start,start+size),dv=new DataView(dir.buffer),decode=new TextDecoder()
+ for(let p=0;p+46<=dir.length;){
+  if(dv.getUint32(p,true)!==0x02014b50)throw Error('zip')
+  const n=dv.getUint16(p+28,true),name=decode.decode(dir.subarray(p+46,p+46+n))
+  if(name.toLowerCase()==='metadata/slice_info.config'){
+   const off=dv.getUint32(p+42,true),len=dv.getUint32(p+20,true),method=dv.getUint16(p+10,true)
+   if(len>2e6||dv.getUint32(p+24,true)>2e6||![0,8].includes(method))throw Error('zip')
+   const header=new DataView((await bytes(off,off+30)).buffer)
+   if(header.getUint32(0,true)!==0x04034b50)throw Error('zip')
+   const a=off+30+header.getUint16(26,true)+header.getUint16(28,true)
+   const part=file.slice(a,a+len)
+   if(!method)return part.text()
+   const reader=part.stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader()
+   let chunks=[],length=0
+   while(true){
+    const {value,done}=await reader.read()
+    if(done)break
+    length+=value.length
+    if(length>2e6){await reader.cancel();throw Error('zip')}
+    chunks.push(value)
+   }
+   if(length!==dv.getUint32(p+24,true))throw Error('zip')
+   return new Blob(chunks).text()
+  }
+  p+=46+n+dv.getUint16(p+30,true)+dv.getUint16(p+32,true)
+ }
+ throw Error('stats')
+}
+function sliced(xml){
+ if(/<!DOCTYPE|<!ENTITY/i.test(xml))throw Error('zip')
+ const doc=new DOMParser().parseFromString(xml,'application/xml')
+ if(doc.querySelector('parsererror'))throw Error('zip')
+ const plates=Array.from(doc.querySelectorAll('plate'),(plate,index)=>{
+  const items=Array.from(plate.querySelectorAll('filament'),f=>({
+   id:Number(f.getAttribute('id')),use:parseFloat(f.getAttribute('used_g')),
+   type:(f.getAttribute('type')||'').slice(0,24),color:(f.getAttribute('color')||'').slice(0,7)
+  }))
+  const num=Number(plate.querySelector('metadata[key="index"]')?.getAttribute('value'))||index+1
+  return items.length?{num,parts:validated(items)}:null
+ }).filter(Boolean)
+ if(!plates.length)throw Error('stats')
+ return plates
+}
+// Interface
+const $=id=>document.getElementById(id)
+const palette=['#779580','#f3985a','#536cbc','#d7bb89','#c55e86','#617780']
+const slot=i=>'ABCD'[Math.floor(i/4)]+(i%4+1)
+const fresh=i=>({name:'PLA',color:palette[i%6],stock:0,use:0,price:0})
+const key='spool-check-v2'
+let state={en:!navigator.language.startsWith('ru'),count:4,margin:10,money:'RUB',sample:true,rows:[
+ {...fresh(0),stock:350,use:65,price:1500},{...fresh(1),stock:60,use:15,price:1800},fresh(2),fresh(3)]}
+let undoData=null,result
+try{
+ const saved=JSON.parse(localStorage.getItem(key))
+ if(saved?.state?.rows?.length){state=saved.state;undoData=saved.undoData}
+}catch{}
+const t=(ru,en)=>state.en?en:ru
+const fmt=(n,d=3)=>n.toLocaleString(t('ru-RU','en-US'),{maximumFractionDigits:d})
+const unit=()=>t(' г',' g')
+function save(){
+ try{localStorage.setItem(key,JSON.stringify({state,undoData}));$('memory').textContent=t('Сохранено в этом браузере','Saved in this browser')}
+ catch{$('memory').textContent=t('Хранилище недоступно. Данные только до перезагрузки.','Storage unavailable. Changes last until reload.')}
+}
+function change(){
+ state.sample=false;undoData=null
+ $('note').textContent='';$('err').textContent=''
 }
 function render(){
- const rows=[...$('slots').children]
- rows.forEach((r,i)=>{r.firstChild.textContent='№ '+(i+1);r.lastChild.disabled=rows.length===1})
- $('add').disabled=rows.length>=16
- const report=$('report')
- const invalid=[...document.querySelectorAll('input')].some(x=>!x.value||!x.validity.valid)
- $('save').disabled=invalid
- if(invalid){report.textContent='Проверь поля. Укажи целое число столов от 1 до 10 000, запас от 0 до 100% и расход от 0,01 г.';return}
- const data=rows.map(r=>[...r.querySelectorAll('input')].map(x=>x.valueAsNumber))
- const count=+$('plates').value, margin=+$('reserve').value
- const {details,max,total}=estimate(count,margin,data)
- report.className=max<count?'bad':''
- report.innerHTML='<strong>'+(max<count?'Не хватит пластика':'Пластика хватит')+'</strong>Можно напечатать столов: '+max+' · Материал на '+count+' шт. ≈ '+fmt(Math.round(total*100)/100)+' ₽'
- const csv=[['Катушка','Столы','Запас %','Остаток г','На стол г','Цена ₽/кг','Нужно г','Баланс г','Стоимость ₽']]
- details.forEach(({need,delta,cost},i)=>{
- report.innerHTML+='<div>№ '+(i+1)+' · Нужно '+fmt(need)+' г · '+(delta<0?'Не хватает ':'Останется ')+fmt(Math.abs(delta))+' г</div><progress aria-label="Обеспеченность катушки '+(i+1)+'" max="1" value="'+Math.min(1,data[i][0]/need)+'"></progress>'
- csv.push([i+1,count,margin,...data[i],+need.toFixed(6),delta,+cost.toFixed(2)])
- })
- $('save').onclick=()=>{
- const link=document.createElement('a')
- link.href=URL.createObjectURL(new Blob(['\ufeff'+csv.map(r=>r.map(x=>String(x).replace('.',',')).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
- link.download='spool-check.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
+ document.documentElement.lang=t('ru','en')
+ const labels={
+ lang:t('EN','RU'),title:t('Планирование печати','Print planner'),importBtn:t('↑  Импорт из Bambu Studio','↑  Import from Bambu Studio'),
+ status:t('Проверка тиража','Batch check'),cap:t('Максимум столов','Maximum plates'),budget:t('Стоимость с запасом','Budget incl. margin'),
+ countLabel:t('Столов','Plates'),marginLabel:t('Запас, %','Margin, %'),currency:t('Валюта','Currency'),
+ rack:t('Катушки AMS','AMS spools'),add:t('+ Слот','+ Slot'),book:t('Списать после печати','Record completed print'),
+ undo:t('Отменить списание','Undo deduction'),cancel:t('Отмена','Cancel'),help:t('Как считать и импортировать','How to calculate and import'),
+ guide:t('Слоты A1–D4 ведутся вручную, без связи с принтером. Нажми на катушку для смены цвета. Введи вес без тары и расход на один стол с поддержками и продувкой. Ноль исключает слот из расчёта. Валюта меняет обозначение без пересчёта цен. Импортируй нарезанный .3mf с Metadata/slice_info.config или текстовый .gcode с расходом в граммах. Проверь соответствие слотов. Запас влияет на план и стоимость. Списание использует расход без запаса. Отменить можно последнее списание до следующей правки.','Manual slots A1–D4, no printer connection. Tap a spool to change its colour. Enter net weight and usage per plate including supports and purge. Zero usage excludes a slot. Changing currency does not convert prices. Import a sliced .3mf with Metadata/slice_info.config or a text .gcode with gram estimates. Check slot assignments. Margin affects forecasts and cost only. Record uses unpadded estimates. Undo the last deduction before your next edit.')
  }
+ for(const [id,value] of Object.entries(labels))$(id).textContent=value
+ for(const k of ['count','margin','money'])$(k).value=state[k]
+ $('note').textContent=state.sample?t('Пример расчёта · Замени значения своими.','Sample plan · Replace with your own values.'):''
+ $('slots').replaceChildren()
+ state.rows.forEach((s,i)=>{
+  const row=document.createElement('div')
+  row.className='slot'
+  row.innerHTML='<div class="tag"><div class="swatch"><input type="color"></div><div><small>'+slot(i)+'</small><input type="text" maxlength="24"></div></div>'
+  const [color,name]=row.querySelectorAll('input')
+  name.setAttribute('aria-label',slot(i)+t(' Материал',' Material'))
+  color.setAttribute('aria-label',slot(i)+t(' Цвет',' Colour'))
+  name.value=s.name;color.value=s.color
+  row.style.setProperty('--c',s.color)
+  color.oninput=()=>{s.color=color.value;row.style.setProperty('--c',color.value);change();update()}
+  name.oninput=()=>{s.name=name.value;change();update()}
+  for(const [field,title] of [['stock',t('Остаток, г','Left, g')],['use',t('На стол, г','Per plate, g')],['price',t('Цена/кг','Price/kg')]]){
+   const label=document.createElement('label')
+   label.textContent=title
+   const input=document.createElement('input')
+   Object.assign(input,{type:'number',min:0,max:field==='price'?1000000:100000,step:field==='price'?0.01:0.001,required:true,value:s[field]})
+   input.oninput=()=>{change();if(input.validity.valid)s[field]=input.valueAsNumber;update()}
+   label.append(input);row.append(label)
+  }
+  const balance=document.createElement('div');balance.className='balance';balance.id='b'+i;row.append(balance)
+  const del=document.createElement('button');del.textContent='×';del.disabled=state.rows.length===1
+  del.setAttribute('aria-label',t('Удалить ','Remove ')+slot(i))
+  del.onclick=()=>ask(t('Удалить ','Remove ')+slot(i)+'?',t('Следующие слоты сдвинутся на одну позицию.','Later slots will shift by one position.'),t('Удалить','Remove'),()=>{state.rows.splice(i,1);change();render()})
+  row.append(del);$('slots').append(row)
+ })
+ $('add').disabled=state.rows.length>=16
+ update()
 }
-function example(){
- $('slots').replaceChildren();$('plates').value=4;$('reserve').value=10
- add(350,65,1500);add(60,15,1800)
+function update(){
+ const valid=!document.querySelector('main input:invalid')
+ const active=state.rows.some(r=>r.use>0)
+ const ready=valid&&active
+ result=plan(state.rows,state.count,state.margin)
+ const {max,weight,total,parts}=result
+ const enough=max>=state.count
+ $('verdict').className=ready&&enough?'ok':'warn'
+ $('verdict').textContent=!valid?t('Проверь поля','Check the inputs'):!active?t('Укажи расход','Enter usage'):enough?t('Пластика хватит','Ready to print'):t('Не хватит пластика','Short on filament')
+ $('reason').textContent=!valid?t('Проверь диапазон и точность чисел','Check ranges and precision'):!active?t('Введи граммы на стол','Enter grams per plate'):enough?t('С учётом запаса ','Including margin of ')+state.margin+'%':parts.map((p,i)=>p.balance<0?slot(i)+' −'+fmt(-p.balance,6)+unit():'').filter(Boolean).join(' · ')
+ $('maximum').textContent=ready?fmt(max):'—'
+ $('limit').textContent=ready?t('Лимит по ','Limited by ')+parts.map((p,i)=>p.max===max?slot(i):'').filter(Boolean).join(', '):'—'
+ $('total').textContent=ready?fmt(total,2)+' '+({RUB:'₽',EUR:'€',USD:'$'})[state.money]:'—'
+ $('weight').textContent=ready?fmt(weight)+unit():'—'
+ parts.forEach(({need,balance},i)=>{
+  const box=$('b'+i)
+  box.replaceChildren()
+  if(!valid||!need){box.textContent=valid?t('Не используется','Not used'):'—';return}
+  box.textContent=t('Нужно ','Need ')+fmt(need)+unit()
+  const b=document.createElement('b');b.className=balance<0?'low':''
+  b.textContent=(balance<0?t('Дефицит ','Short '):t('Остаток ','Left '))+fmt(Math.abs(balance),6)+unit()
+  const bar=document.createElement('progress');bar.value=Math.min(1,state.rows[i].stock/need);bar.setAttribute('aria-label',slot(i))
+  box.append(b,bar)
+ })
+ $('book').disabled=!ready||state.rows.some(r=>Math.round(r.stock*1000)<Math.round(r.use*1000)*state.count)
+ $('csv').disabled=!ready
+ $('undo').disabled=!undoData
+ if(valid)save()
 }
-$('add').onclick=()=>add()
-$('reset').onclick=example
-document.addEventListener('input',render)
-example()
+function ask(title,info,action,callback){
+ $('heading').textContent=title;$('info').textContent=info;$('options').replaceChildren()
+ $('accept').textContent=action;$('accept').disabled=false
+ $('accept').onclick=()=>{$('modal').close();callback()}
+ $('modal').showModal()
+}
+$('cancel').onclick=()=>$('modal').close()
+$('lang').onclick=()=>{state.en=!state.en;$('err').textContent='';render()}
+for(const k of ['count','margin','money'])$(k).oninput=()=>{
+ change();if($(k).validity.valid)state[k]=k==='money'?$(k).value:$(k).valueAsNumber
+ update()
+}
+$('add').onclick=()=>{change();state.rows.push(fresh(state.rows.length));render()}
+$('book').onclick=()=>{
+ const next=state.rows.map(r=>+(r.stock-r.use*state.count).toFixed(3))
+ const detail=state.rows.map((r,i)=>r.use?slot(i)+'   '+fmt(r.stock)+' → '+fmt(next[i])+unit():'').filter(Boolean).join('\n')
+ ask(t('Списать материал?','Deduct material?'),t('Столов без запаса: ','Plates, excluding margin: ')+state.count+'\n'+detail,t('Подтвердить','Confirm'),()=>{
+  change();undoData=state.rows.map(r=>r.stock);state.rows.forEach((r,i)=>r.stock=next[i]);render()
+  $('note').textContent=t('Списание сохранено. До следующей правки его можно отменить.','Deduction saved. Undo before the next edit.')
+ })
+}
+$('undo').onclick=()=>{state.rows.forEach((r,i)=>r.stock=undoData[i]);change();render()}
+$('csv').onclick=()=>{
+ const rows=[t(['Слот','Название','Цвет','Столов','Запас %','Остаток г','На стол г','Цена/кг','Нужно г','Баланс г','Стоимость'],['Slot','Name','Colour','Plates','Margin %','Stock g','Per plate g','Price/kg','Need g','Balance g','Cost'])]
+ rows[0].push(t('Валюта','Currency'))
+ state.rows.forEach((r,i)=>{
+  const p=result.parts[i]
+  rows.push([slot(i),r.name,r.color,state.count,state.margin,r.stock,r.use,r.price,+p.need.toFixed(7),p.balance,+p.cost.toFixed(2),state.money])
+ })
+ const escape=v=>typeof v==='number'?(state.en?String(v):String(v).replace('.',',')):'"'+(/^[\s]*[=+@-]/.test(v)?"'":'')+v.replaceAll('"','""')+'"'
+ const csv=rows.map(row=>row.map(escape).join(t(';',','))).join('\r\n')
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}))
+ a.download='spool-check.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+function choose(plates){
+ let current,targets
+ ask(t('Импорт расхода','Import usage'),'',t('Применить','Apply'),()=>{
+  if(state.sample)state.rows=state.rows.map((r,i)=>fresh(i))
+  change()
+  state.rows.forEach(r=>r.use=0)
+  targets.forEach((select,j)=>{
+   const idx=+select.value,p=current.parts[j]
+   while(state.rows.length<=idx)state.rows.push(fresh(state.rows.length))
+   const r=state.rows[idx]
+   r.use=p.use
+   if(!r.stock&&!r.price){
+    if(p.type)r.name=p.type
+    if(/^#[a-f0-9]{6}$/i.test(p.color))r.color=p.color
+   }
+  })
+  render();$('note').textContent=t('Расход импортирован. Проверь остатки и цены.','Usage imported. Check stock and prices.')
+ })
+ const pick=document.createElement('select')
+ pick.setAttribute('aria-label',t('Стол','Plate'))
+ plates.forEach((p,i)=>pick.add(new Option(t('Стол ','Plate ')+(p.num||i+1),i)))
+ const map=document.createElement('div')
+ $('options').append(pick,map)
+ pick.onchange=()=>{
+  current=plates[+pick.value];map.replaceChildren()
+  $('info').textContent=(current.totalOnly?t('В файле есть только общий вес. Применяй для одноцветной печати. ','Total weight only. Use for single-colour jobs. '):'')+
+  t('Выбери слоты. Расход всех остальных обнулится.','Assign slots. Other usage values will reset to zero.')+
+  (state.sample?t(' Пример заменится пустым складом.',' Sample inventory will be cleared.'):'')
+  const check=()=>{$('accept').disabled=new Set(targets.map(s=>s.value)).size!==targets.length}
+  targets=current.parts.map((p,j)=>{
+   const label=document.createElement('label')
+   label.textContent=['#'+p.id,p.type,p.color,fmt(p.use)+unit()].filter(Boolean).join(' · ')
+   const select=document.createElement('select')
+   for(let i=0;i<16;i++)select.add(new Option(slot(i)+(state.rows[i]&&!state.sample?' · '+state.rows[i].name+' · '+fmt(state.rows[i].stock)+unit():''),i))
+   select.value=String(p.id<=16?p.id-1:j);select.onchange=check
+   label.append(select);map.append(label);return select
+  })
+  check()
+ }
+ pick.onchange()
+}
+$('importBtn').onclick=()=>$('file').click()
+$('file').onchange=async()=>{
+ const file=$('file').files[0];if(!file)return
+ $('file').value='';$('err').textContent='';$('importBtn').disabled=true
+ try{
+  if(/\.3mf$/i.test(file.name))choose(sliced(await readZip(file)))
+  else if(/\.gcode$/i.test(file.name)){
+   const size=2**20
+   const text=await file.slice(0,size).text()+'\n'+await file.slice(Math.max(0,file.size-size)).text()
+   choose(gcode(text))
+  }else throw Error('stats')
+ }catch(e){
+  $('err').textContent=e.message==='stats'?t('Нет подходящих данных о расходе. Экспортируй нарезанный стол с весом в граммах (.gcode.3mf или .gcode).','No supported usage data. Export a sliced plate with gram estimates (.gcode.3mf or .gcode).'):t('Не удалось прочитать архив. Попробуй текстовый .gcode.','Could not read archive. Try a plain .gcode file.')
+ }finally{$('importBtn').disabled=false}
+}
+render()
 </script></html>

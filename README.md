@@ -1,34 +1,46 @@
-# Spool Check
+# Spool Check 2.0
 
-Will the last few metres of a second colour cover a whole batch? Spool Check estimates how many identical 3D print plates each spool can support and shows the shortage in grams before a job starts.
+A bilingual, offline-first filament planner for multi-colour 3D printing. Check a batch against **each spool**, import sliced Bambu Studio estimates, record completed jobs and export a cost breakdown. No build, account or printer connection required for the local version.
 
-**Try it offline** — download index.html and open it in a browser. Russian interface. No installation, accounts, analytics or network calls.
+[Download the source ZIP](https://github.com/millerden444/spool-check/archive/refs/heads/main.zip), extract it and open **index.html** in a modern browser. Use RU / EN to switch languages.
+
+## First batch
+
+1. Replace the sample numbers. Enter net filament weight (exclude the empty spool), price per kg and usage per plate. Include support and purge in the slicer estimate. Tap a spool to change its colour and edit the name below the slot ID.
+2. Alternatively, import sliced output and map filament IDs to physical slots. Check your target plate, colours and weights before applying. First import clears the sample stock. Subsequent imports keep your inventory, replace usage and zero unassigned usage.
+3. Set the number of identical plates and a margin. Prices use the selected currency without conversion.
+4. After a successful batch, choose **Record completed print**. Review the projected weights and confirm. Undo remains available until the next edit. For partial batches, change the plate count first.
+5. Export a CSV report. English uses commas, Russian uses semicolons and decimal commas.
 
 ## Example
 
-Four plates at 65 g and 15 g per plate, with a 10% allowance and 350 g and 60 g remaining.
+Four plates at 65 g and 15 g per plate, 10% margin and two spools with 350 g and 60 g remaining.
 
-| Spool | Required | Balance |
-|---|---:|---:|
-| 1 | 286 g | +64 g |
-| 2 | 66 g | −6 g |
+| Slot | Required | Balance | Price/kg | Planned cost |
+|---|---:|---:|---:|---:|
+| A1 | 286 g | +64 g | ₽1,500 | ₽429.00 |
+| A2 | 66 g | −6 g | ₽1,800 | ₽118.80 |
 
-There is enough total material, but the second colour limits this batch to three plates. The example prices give a planned material budget of ₽547.80 for all four plates.
+Only **three** plates fit. The full four-plate budget is ₽547.80. Recording four completed plates uses the estimates without the contingency margin (260 g and 60 g). Weigh the spools to correct for actual waste.
 
-## Как пользоваться
+## Bambu Studio file support
 
-1. Откройте index.html. Замените данные примера своими.
-2. Укажите число повторов одного стола и запас в процентах. Для каждой катушки введите чистый вес пластика, расход на стол из слайсера с учётом продувки и поддержек, цену за килограмм.
-3. Проверьте остатки и сохраните CSV до закрытия страницы. Данные не сохраняются после перезагрузки.
+- Sliced .gcode.3mf or .3mf containing Metadata/slice_info.config with plate and filament elements (id and used_g). ZIP methods store and deflate, metadata up to 2 MB. Select one plate per import. Unsliced design files have no reliable gram estimate.
+- Plain .gcode with a filament used [g] list or total filament weight [g] in the first or last MiB. A total alone cannot identify multiple spools. Only use that fallback for a single material.
+- No G-code execution. The planner reads metadata locally. Slicer filament numbers do not guarantee physical AMS positions. Check mapping before recording.
+- Use up to 16 independent manual slots, A1–D4. Removing a slot renumbers later slots. Zero usage excludes a slot. No automatic refill or AMS telemetry.
+- The browser stores one inventory in localStorage. Private mode, clearing site data or moving a local file can affect persistence. No cross-device sync. Export reports before clearing storage.
 
-## Assumptions
+## Быстрый старт
 
-Each of 1–16 spools is independent. No automatic refill or printer connection. Multiply slicer grams per plate by (1 + margin / 100). Divide each remaining weight by this adjusted usage, round down and take the minimum. The cost includes the margin, excludes labour and power, and assumes the entire batch is printed. The CSV uses semicolons and decimal commas.
+Скачайте архив по ссылке выше, распакуйте и откройте index.html в браузере. Нажмите RU, если интерфейс открылся на английском.
+
+Введите остатки без веса пустой катушки и цену за килограмм. В Bambu Studio нарежьте стол и экспортируйте файл печати. Загрузите его через «Импорт из Bambu Studio», выберите стол и сопоставьте материалы со слотами. Если экспорт содержит только общий вес, используйте его лишь для одноцветной печати. Обычная модель без нарезки не подходит.
+
+Запас увеличивает плановый расход и стоимость. Списание после печати вычитает расход без запаса. Проверяйте показания по весам. Учёт ручной, хранится в текущем браузере. Смена валюты не пересчитывает цены.
 
 ## Development
 
-Run `node test.cjs` with Node.js 20+ for calculation checks. No packages required. To report a discrepancy, include the slicer, anonymised input weights, expected and actual output. Please add a regression case for calculation changes.
-
-Potential next steps include named colours and optional grouping of interchangeable spools.
+Run `node test.cjs` with Node.js 22+. The suite uses synthetic inputs (including a small compressed ZIP fixture). To report an import issue, include slicer version, expected weights and a minimal anonymised metadata sample. Do not upload proprietary model geometry.
 
 Apache-2.0
